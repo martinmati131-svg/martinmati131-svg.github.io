@@ -154,6 +154,7 @@ permalink: /login/
 </div>
 
 <script>
+  const WORKER_URL = "https://aura-worker.<YOUR-SUBDOMAIN>.workers.dev";
   const pdForm = document.getElementById("pd-login-form");
   const pdEmail = document.getElementById("pd-email");
   const pdPassword = document.getElementById("pd-password");
@@ -187,8 +188,7 @@ permalink: /login/
     pdSubmit.textContent = "Signing in...";
 
     try {
-      // Point this to your Cloudflare Worker or auth endpoint when ready
-      const res = await fetch("/api/login", {
+      const res = await fetch(`${WORKER_URL}/api/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -201,6 +201,9 @@ permalink: /login/
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Sign in failed.");
 
+      if (data.token) {
+        localStorage.setItem("aura_session_token", data.token);
+      }
       window.location.href = "/telemetry/";
     } catch (err) {
       pdStatus.textContent = err.message;
