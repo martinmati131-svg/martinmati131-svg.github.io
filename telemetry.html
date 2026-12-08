@@ -31,4 +31,57 @@ permalink: /telemetry/
   <button id="refresh-btn" type="button" style="padding: 8px 14px;">Refresh Telemetry</button>
 </p>
 
-<pre id="telemetry-output" style="background: #f6f8fa; padding: 12px; border-radius: 6px;">Not paired yet.</pre>
+<pre id="telemetry-output" style="background: #f6f8fa; padding: 12px; border-radius: 6px; overflow-x: auto;">Not paired yet.</pre>
+
+<script>
+  const workerInput = document.getElementById("worker-url");
+  const codeInput = document.getElementById("pair-code");
+  const output = document.getElementById("telemetry-output");
+
+  const getWorkerUrl = () => workerInput.value.trim().replace(/\/+$/, "");
+
+  document.getElementById("pair-btn").addEventListener("click", async () => {
+    const baseUrl = getWorkerUrl();
+    const code = codeInput.value.trim();
+    if (!baseUrl || !code) {
+      output.textContent = "Enter both Worker URL and Pairing Code.";
+      return;
+    }
+    output.textContent = "Pairing session...";
+    try {
+      const res = await fetch(`${baseUrl}/api/pair/exchange`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      if (data.token) localStorage.setItem("aura_session_token", data.token);
+      output.textContent = JSON.stringify(data, null, 2);
+    } catch (err) {
+      output.textContent = `Pair failed: ${err.message}`;
+    }
+  });
+
+  document.getElementById("disconnect-btn").addEventListener("click", () => {
+    localStorage.removeItem("aura_session_token");
+    codeInput.value = "";
+    output.textContent = "Disconnected.";
+  });
+
+  document.getElementById("refresh-btn").addEventListener("click", async () => {
+    const baseUrl = getWorkerUrl();
+    const token = localStorage.getItem("aura_session_token");
+    output.textContent = "Fetching D1 telemetry...";
+    try {
+      const res = await fetch(`${baseUrl}/api/telemetry-list`, {
+        headers: token ? { "Authorization": `Bearer ${token}` } : {}
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      output.textContent = JSON.stringify(data, null, 2);
+    } catch (err) {
+      output.textContent = `Fetch failed: ${err.message}`;
+    }
+  });
+</script>
